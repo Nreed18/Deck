@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, KeyboardEvent } from "react";
+import { captureCard } from "./actions";
 
 export default function CapturePage() {
   const [body, setBody] = useState("");
@@ -17,12 +18,7 @@ export default function CapturePage() {
 
     setStatus("saving");
     try {
-      const res = await fetch("/api/capture", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: trimmed }),
-      });
-      if (!res.ok) throw new Error(await res.text());
+      await captureCard(trimmed);
       setBody("");
       setStatus("saved");
       setTimeout(() => setStatus("idle"), 800);

@@ -1,32 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CapturePage from "@/app/page";
 
-// Mock fetch globally
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
+// Mock the server action
+vi.mock("@/app/actions", () => ({
+  captureCard: vi.fn(),
+}));
 
-function successResponse() {
-  return Promise.resolve({
-    ok: true,
-    json: () => Promise.resolve({ id: "test-uuid", created_at: "2026-06-14T00:00:00Z" }),
-  } as Response);
-}
-
-function errorResponse() {
-  return Promise.resolve({
-    ok: false,
-    text: () => Promise.resolve("server error"),
-  } as Response);
-}
+import { captureCard } from "@/app/actions";
+const mockCaptureCard = captureCard as ReturnType<typeof vi.fn>;
 
 describe("CapturePage", () => {
   beforeEach(() => {
-    mockFetch.mockReset();
+    mockCaptureCard.mockReset();
   });
 
-  it("renders with textarea focused on mount", () => {
+  it("renders with textarea present", () => {
     render(<CapturePage />);
     const textarea = screen.getByPlaceholderText("What's on your mind?");
     expect(textarea).toBeInTheDocument();
@@ -45,18 +35,15 @@ describe("CapturePage", () => {
     expect(screen.getByText("Enter to save")).toBeInTheDocument();
   });
 
-  it("calls /api/capture and clears on Enter", async () => {
-    mockFetch.mockImplementation(successResponse);
+  it("calls captureCard and clears textarea on Enter", async () => {
+    mockCaptureCard.mockResolvedValue({ id: "test-uuid", created_at: "2026-06-14T00:00:00Z" });
     const user = userEvent.setup();
     render(<CapturePage />);
     const textarea = screen.getByPlaceholderText("What's on your mind?");
     await user.type(textarea, "test thought");
     await user.keyboard("{Enter}");
     await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/capture",
-        expect.objectContaining({ method: "POST" })
-      );
+      expect(mockCaptureCard).toHaveBeenCalledWith("test thought");
       expect((textarea as HTMLTextAreaElement).value).toBe("");
     });
   });
@@ -67,7 +54,7 @@ describe("CapturePage", () => {
     const textarea = screen.getByPlaceholderText("What's on your mind?");
     await user.type(textarea, "hello");
     await user.keyboard("{Shift>}{Enter}{/Shift}");
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockCaptureCard).not.toHaveBeenCalled();
   });
 
   it("does NOT submit on Enter when body is empty", async () => {
@@ -76,11 +63,11 @@ describe("CapturePage", () => {
     const textarea = screen.getByPlaceholderText("What's on your mind?");
     await user.click(textarea);
     await user.keyboard("{Enter}");
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockCaptureCard).not.toHaveBeenCalled();
   });
 
-  it("shows error status when API call fails", async () => {
-    mockFetch.mockImplementation(errorResponse);
+  it("shows error status when captureCard throws", async () => {
+    mockCaptureCard.mockRejectedValue(new Error("server error"));
     const user = userEvent.setup();
     render(<CapturePage />);
     const textarea = screen.getByPlaceholderText("What's on your mind?");
